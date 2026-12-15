@@ -109,7 +109,14 @@ A few linter conventions worth knowing, all deliberate and encoded in `.markdown
 
 ### 5. Open the pull request
 
-Fill in the [pull request template](./.github/pull_request_template.md). CI runs the same two scripts plus Prettier and markdownlint on every pull request.
+Fill in the [pull request template](./.github/pull_request_template.md). On every pull request, CI runs the same two scripts, Prettier and markdownlint, `ruff check` and the unit tests under `tests/`, and audits the workflows with `actionlint` and `zizmor`.
+
+If you change anything under `scripts/`, run the Python checks locally too. Ruff is only needed for development:
+
+```bash
+python3 -m unittest discover -s tests       # unit tests and generator freshness checks
+pipx run ruff==0.17.3 check scripts tests   # lint (config: ruff.toml)
+```
 
 ## Adding a new topic
 
