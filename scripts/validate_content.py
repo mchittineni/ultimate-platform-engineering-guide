@@ -152,7 +152,7 @@ def check_orphan_files(errors: list[str]) -> None:
     """Catch topic directories that exist on disk but are not registered, and bad filenames."""
     registered = set(topic_meta())
     # `docs/` holds the generated knowledge-graph site, not question content.
-    skip = {"scripts", "docs", ".git", ".github", "node_modules"}
+    skip = {"scripts", "tests", "docs", ".git", ".github", "node_modules"}
     for entry in sorted(p for p in REPO_ROOT.iterdir() if p.is_dir()):
         if entry.name in skip or entry.name.startswith("."):
             continue
