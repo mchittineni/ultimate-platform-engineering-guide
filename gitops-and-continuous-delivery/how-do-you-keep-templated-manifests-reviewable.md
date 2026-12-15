@@ -73,7 +73,7 @@ jobs:
   render:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
 
       - name: Render base and head
@@ -84,7 +84,8 @@ jobs:
 
       - name: Validate the rendered output, not the template
         run: |
-          kubeconform -strict -kubernetes-version 1.34.0 /tmp/rendered-head
+          # Match the version the target clusters run; move it with each upgrade.
+          kubeconform -strict -kubernetes-version 1.36.0 /tmp/rendered-head
           kyverno apply policies/ --resource /tmp/rendered-head
           pluto detect-files -d /tmp/rendered-head   # removed/deprecated APIs
 

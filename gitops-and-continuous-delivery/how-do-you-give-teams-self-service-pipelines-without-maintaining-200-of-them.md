@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: read, id-token: write, packages: write, attestations: write }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-${{ inputs.language }} # per-language, shared
       - run: make test
 
@@ -91,7 +91,7 @@ jobs:
       - name: Sign (keyless, CI identity)
         run: cosign sign --yes \
           "ghcr.io/example/${{ inputs.service_name }}@${{ steps.build.outputs.digest }}"
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-name: ghcr.io/example/${{ inputs.service_name }}
           subject-digest: ${{ steps.build.outputs.digest }}
