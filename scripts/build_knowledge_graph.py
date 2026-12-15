@@ -289,7 +289,7 @@ def build_graph(topics: list[Topic] | None = None) -> dict:
     ]
 
     group_order: dict[str, int] = {}
-    for directory, entry in meta.items():
+    for entry in meta.values():
         group_order.setdefault(entry.get("group", "Other"), int(entry.get("order", 0)))
 
     return {
