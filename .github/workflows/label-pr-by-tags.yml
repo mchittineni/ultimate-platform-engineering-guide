@@ -1,10 +1,9 @@
 name: Label PR by Content Tags
 
-# pull_request_target gives fork PRs a token that can label them. It is safe here because the
-# job never checks out or runs PR code: it reads changed Markdown through the API as data and
-# only turns sanitised frontmatter tags into labels.
+# GitHub blocks pull_request_target on public repositories by default, so this runs on
+# pull_request. Fork PRs get a read-only token there, which cannot add labels: label those by hand.
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  pull_request:
     branches: [main]
     types:
       - opened
@@ -30,7 +29,7 @@ env:
 jobs:
   label:
     name: Sync labels from frontmatter tags
-    if: github.repository == 'mchittineni/ultimate-platform-engineering-guide'
+    if: github.event.pull_request.head.repo.full_name == 'mchittineni/ultimate-platform-engineering-guide'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -124,7 +123,6 @@ jobs:
 
             for (const file of changed) {
               try {
-                // Read from the fork's own repo context - the base repo does not have the blob.
                 const response = await github.rest.repos.getContent({
                   owner: pr.head.repo.owner.login,
                   repo: pr.head.repo.name,
