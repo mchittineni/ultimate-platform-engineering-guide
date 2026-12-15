@@ -111,6 +111,8 @@ A few linter conventions worth knowing, all deliberate and encoded in `.markdown
 
 Fill in the [pull request template](./.github/pull_request_template.md). On every pull request, CI runs the same two scripts, Prettier and markdownlint, `ruff check` and the unit tests under `tests/`, and audits the workflows with `actionlint` and `zizmor`.
 
+Topic labels are added automatically from the frontmatter tags of the files you changed. This does not work for pull requests from forks, so a maintainer labels those by hand.
+
 If you change anything under `scripts/`, run the Python checks locally too. Ruff is only needed for development:
 
 ```bash
