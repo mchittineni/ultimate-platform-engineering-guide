@@ -81,8 +81,8 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: aws-actions/configure-aws-credentials@v5
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::<account-id>:role/terraform-plan # read-only
           aws-region: eu-west-1
@@ -97,7 +97,7 @@ jobs:
           python3 scripts/check_plan.py plan.json \
             --deny-destroy-of aws_db_instance,aws_s3_bucket,aws_rds_cluster
       - name: Post the plan for review
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require("fs");
