@@ -710,8 +710,10 @@ The page is a single self-contained HTML file with no dependencies, deployed to 
 │   └── topic_meta.json                  # topic registry: order, group, description, study notes
 ├── docs/
 │   └── index.html                       # generated knowledge graph, deployed to GitHub Pages
+├── package.json                         # pins the Node.js tools the workflows use
 └── .github/workflows/
     ├── validate-and-format.yml          # runs validation + Prettier on every PR
+    ├── pr-preview-*.yml                 # builds, publishes and removes a site preview per PR
     └── knowledge-graph.yml              # rebuilds and deploys the graph on push to main
 ```
 
