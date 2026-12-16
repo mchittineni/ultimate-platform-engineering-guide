@@ -120,6 +120,12 @@ python3 -m unittest discover -s tests       # unit tests and generator freshness
 pipx run ruff==0.17.3 check scripts tests   # lint (config: ruff.toml)
 ```
 
+### Site preview
+
+If your pull request changes a question, `docs/`, or `scripts/`, a bot comments a link to a temporary copy of the site with your changes. Question links in the preview open your version of the page. The comment is updated when you push another change to the site, and the preview is removed within about a day of the pull request closing. This works for forks too.
+
+Maintainers: previews are published to [Surge](https://surge.sh) and need a `SURGE_TOKEN` repository secret. Without it, no preview is published and the checks still pass. To set it up, run `npx surge@0.58.0 login` and `npx surge@0.58.0 token`, then save the token with `gh secret set SURGE_TOKEN`. `pr-preview-deploy.yml` runs with that secret, so it must never check out or run code from a pull request.
+
 ## Adding a new topic
 
 1. Create `topic-slug/` (no number).
