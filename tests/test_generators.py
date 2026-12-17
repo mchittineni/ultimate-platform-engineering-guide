@@ -59,9 +59,36 @@ class KnowledgeGraphTests(unittest.TestCase):
             self.assertNotEqual(edge["s"], edge["t"])
             self.assertLessEqual({edge["s"], edge["t"]}, ids)
 
-    @unittest.expectedFailure  # issue #6: remove this line when aliases match whole words
     def test_aliases_do_not_match_inside_longer_words(self):
-        self.assertEqual(concepts_in("A slow, opaque process."), set())
+        for word in ("slow", "slower", "slots", "slogan", "slightly", "slice", "opaque", "spanning"):
+            with self.subTest(word=word):
+                self.assertEqual(concepts_in(word), set())
+
+    def test_aliases_match_whole_words_and_plural_variants(self):
+        for text, concept in (
+            ("SLOs", "slo and error budget"),
+            ("SLIs", "slo and error budget"),
+            ("Use OPA.", "policy as code"),
+            ("Distributed spans", "tracing"),
+            ("Two service-meshes", "network isolation"),
+            ("bin-packing", "capacity and quotas"),
+            ("bin-packed", "capacity and quotas"),
+        ):
+            with self.subTest(text=text):
+                self.assertIn(concept, concepts_in(text))
+
+    def test_explicit_stems_continue_to_match(self):
+        for text, concept in (
+            ("Reconcilers", "reconciliation"),
+            ("multi-tenancy", "multi-tenancy"),
+            ("multitenant", "multi-tenancy"),
+            ("autoscaling", "autoscaling"),
+            ("cost optimization", "finops"),
+            ("deprecated", "deprecation and migration"),
+            ("team topologies", "team topologies"),
+        ):
+            with self.subTest(text=text):
+                self.assertIn(concept, concepts_in(text))
 
 
 class RelatedBlockTests(unittest.TestCase):
