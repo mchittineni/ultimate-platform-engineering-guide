@@ -54,6 +54,10 @@ kind: SQLInstance
 metadata:
   name: psql-team-payments-checkout
   namespace: team-payments
+  labels:
+    managed-by: platform
+    tenant: team-payments
+    workload: checkout
   annotations:
     # Deleting the claim must NOT destroy the database. Non-negotiable for
     # anything stateful - a namespace deletion would otherwise drop production.
@@ -79,11 +83,10 @@ spec:
       - { name: cloudsql.iam_authentication, value: "on" } # no password needed
     deletionProtectionEnabled: true
     # ----------------------------------------------
-  userLabels:
-    managed-by: platform
-    tenant: team-payments
-    workload: checkout
 ```
+
+The Cloud SQL API calls this field `userLabels`; Terraform uses `user_labels`.
+For Config Connector's `SQLInstance`, put the labels in `metadata.labels`, not in `spec` or `spec.settings`.
 
 ```yaml
 # Config Sync: a platform root source plus per-team repositories, which maps
