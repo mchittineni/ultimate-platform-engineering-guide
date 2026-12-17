@@ -91,7 +91,7 @@ spec:
                 pitr: { type: boolean, default: true }
       additionalPrinterColumns:
         - { name: Size, type: string, jsonPath: .spec.size }
-        - { name: Ready, type: string, jsonPath: .status.conditions[?(@.type=="Ready")].status }
+        - { name: Ready, type: string, jsonPath: '.status.conditions[?(@.type=="Ready")].status' }
 ```
 
 ## Interview tips
