@@ -101,7 +101,7 @@ CONCEPTS: dict[str, tuple[str, ...]] = {
     "incident response": ("incident", "postmortem", "post-mortem", "blameless"),
     "resilience patterns": ("circuit breaker", "graceful degradation", "backpressure", "retry storm", "bulkhead"),
     "autoscaling": ("autoscal", "hpa", "karpenter", "cluster autoscaler", "scale to zero"),
-    "capacity and quotas": ("resource quota", "limit range", "requests and limits", "bin pack", "noisy neighbour", "noisy neighbor"),
+    "capacity and quotas": ("resource quota", "limit range", "requests and limits", "bin pack", "bin packing", "bin packed", "noisy neighbour", "noisy neighbor"),
     "cost attribution": ("chargeback", "showback", "cost allocation", "cost attribution", "unit cost"),
     "finops": ("finops", "cost optimi", "committed use", "reserved instance", "savings plan", "spot instance"),
     "interface versioning": ("versioning", "semver", "semantic version", "api version", "breaking change"),
@@ -170,10 +170,19 @@ class Edge:
 # Graph construction
 # --------------------------------------------------------------------------- #
 
+# Incomplete stems intentionally match inflections such as "reconciler" and
+# "reconciliation". Other aliases match whole words, not arbitrary prefixes.
+_ALIAS_STEMS = frozenset({
+    "reconcil", "multi-tenan", "multitenan", "autoscal",
+    "cost optimi", "deprecat", "team topolog",
+})
+
+
 def _alias_pattern(alias: str) -> re.Pattern[str]:
-    """Word-boundary match, tolerant of the hyphen/space variants in the prose."""
+    """Match a whole alias or plural, allowing hyphen/space variants and explicit stems."""
     escaped = re.escape(alias).replace(r"\ ", r"[\s-]+")
-    return re.compile(rf"(?<![a-z0-9])(?:{escaped})", re.IGNORECASE)
+    suffix = "" if alias in _ALIAS_STEMS else r"(?:es|s)?(?![a-z0-9])"
+    return re.compile(rf"(?<![a-z0-9])(?:{escaped}){suffix}", re.IGNORECASE)
 
 
 _COMPILED = {label: tuple(_alias_pattern(a) for a in aliases) for label, aliases in CONCEPTS.items()}
