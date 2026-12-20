@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from build_knowledge_graph import CONCEPTS, _ALIAS_STEMS, build_graph, concepts_in
+from build_knowledge_graph import _ALIAS_STEMS, CONCEPTS, build_graph, concepts_in
 from inject_wikilinks import END, START, apply_block
 
 
