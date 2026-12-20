@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from build_knowledge_graph import build_graph, concepts_in
+from build_knowledge_graph import CONCEPTS, _ALIAS_STEMS, build_graph, concepts_in
 from inject_wikilinks import END, START, apply_block
 
 
@@ -73,9 +73,21 @@ class KnowledgeGraphTests(unittest.TestCase):
             ("Two service-meshes", "network isolation"),
             ("bin-packing", "capacity and quotas"),
             ("bin-packed", "capacity and quotas"),
+            ("Alerting", "alerting"),
+            ("PostgreSQL", "datastores"),
+            ("Caching", "caching"),
+            ("Cached", "caching"),
+            ("Regulatory", "compliance"),
+            ("Namespaced", "namespaces"),
+            ("Mandated", "adoption and mandates"),
+            ("software catalogue", "service catalog"),
         ):
             with self.subTest(text=text):
                 self.assertIn(concept, concepts_in(text))
+
+    def test_explicit_stems_refer_to_declared_aliases(self):
+        aliases = {alias for concept_aliases in CONCEPTS.values() for alias in concept_aliases}
+        self.assertFalse(_ALIAS_STEMS - aliases)
 
     def test_explicit_stems_continue_to_match(self):
         for text, concept in (
