@@ -74,6 +74,11 @@ kind: ValidatingWebhookConfiguration
 metadata: { name: platform-policy }
 webhooks:
   - name: validate.platform.example.com
+    clientConfig:
+      service: { name: platform-policy, namespace: platform, path: /validate }
+      # caBundle is added by cert-manager's CA injector
+    sideEffects: None
+    admissionReviewVersions: ["v1"]
     # Ignore: an outage means policy is temporarily unenforced (and alerted).
     # Fail:   an outage means nothing can be created anywhere, including the fix.
     failurePolicy: Ignore
@@ -110,12 +115,22 @@ metadata:
       #security, and the deletion is auto-reverted after 30 minutes.
 webhooks:
   - name: verify.images.platform.example.com
+    clientConfig:
+      service: { name: verify-image-signatures, namespace: policy-system, path: /validate }
+      # caBundle is added by cert-manager's CA injector
+    sideEffects: None
+    admissionReviewVersions: ["v1"]
     failurePolicy: Fail # deliberate, with the investment above to justify it
     namespaceSelector:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: NotIn
           values: [kube-system, platform, policy-system]
+    rules:
+      - operations: ["CREATE", "UPDATE"]
+        apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]
 ```
 
 ```text
