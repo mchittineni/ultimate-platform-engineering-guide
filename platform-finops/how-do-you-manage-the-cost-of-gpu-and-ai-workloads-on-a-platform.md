@@ -32,7 +32,7 @@ Buying this centrally matters even more than for CPU, because reservations for s
 
 **Share the device when the workload is small.** Many inference and development workloads do not need a whole accelerator. Options, in increasing order of isolation: time-slicing (several pods share a GPU in turn, no memory isolation), NVIDIA MPS (concurrent kernels, limited isolation), and Multi-Instance GPU (MIG), which partitions supported GPUs into hardware-isolated slices with their own memory. Dynamic Resource Allocation (DRA), GA in Kubernetes 1.34, replaces the opaque integer with structured device requests - a workload can ask for a device with particular attributes or a partition - which makes sharing and precise placement a first-class scheduling concern rather than a node-label convention.
 
-**Measure utilisation, not allocation.** Allocation tells you who holds a GPU; utilisation tells you whether it is doing anything. The NVIDIA DCGM exporter publishes per-GPU metrics such as `DCGM_FI_DEV_GPU_UTIL`, `DCGM_FI_PROF_GR_ENGINE_ACTIVE`, and `DCGM_FI_DEV_FB_USED`, labelled with the pod that holds the device. Joining those with ownership gives the report that actually changes behaviour: GPU-hours held versus GPU-hours active, per team and per workload. Low utilisation usually means a data-loading bottleneck, a notebook left running, an oversized inference replica, or batch sizes that do not fill the device.
+**Measure utilisation, not allocation.** Allocation tells you who holds a GPU; utilisation tells you whether it is doing anything. The NVIDIA DCGM exporter publishes per-GPU metrics such as `DCGM_FI_DEV_GPU_UTIL_RATIO` (a ratio from 0 to 1; `DCGM_FI_DEV_GPU_UTIL`, a percentage, before dcgm-exporter 4.9.0), `DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO` (0 to 1; formerly `DCGM_FI_PROF_GR_ENGINE_ACTIVE`), and `DCGM_FI_DEV_FB_USED_BYTES` (bytes; formerly `DCGM_FI_DEV_FB_USED` in MiB), labelled with the pod that holds the device. Joining those with ownership gives the report that actually changes behaviour: GPU-hours held versus GPU-hours active, per team and per workload. Low utilisation usually means a data-loading bottleneck, a notebook left running, an oversized inference replica, or batch sizes that do not fill the device.
 
 **Attribute to a unit of AI output.** GPU-hours per team is the showback baseline. The more useful numbers are unit economics: cost per training run or per experiment, cost per thousand inferences, and cost per million tokens served. These let a team compare a self-hosted model against a model API on the same terms, and they show whether quantisation, batching, or a smaller model improved efficiency.
 
@@ -98,7 +98,7 @@ Monthly GPU report - allocation versus activity, per team.
   team-assistants      2,300            1,750           76%   cost / 1M tokens     -30%
   notebooks (all)      3,880              540           14%   -
 
-  * DCGM_FI_PROF_GR_ENGINE_ACTIVE above 10%, sampled per minute, by holding pod
+  * DCGM_FI_PROF_GR_ENGINE_UTIL_RATIO above 0.10 (10%), sampled per minute, by holding pod
 
   Findings with fixes attached:
     team-ranking   inference replicas each hold a full H100 at low load
