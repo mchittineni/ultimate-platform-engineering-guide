@@ -98,6 +98,7 @@ jobs:
             --deny-destroy-of aws_db_instance,aws_s3_bucket,aws_rds_cluster
       - name: Post the plan for review
         uses: actions/github-script@v9
+        if: github.event_name == 'pull_request'
         with:
           script: |
             const fs = require("fs");
@@ -108,6 +109,17 @@ jobs:
               issue_number: context.issue.number,
               body: "```terraform\n" + plan + "\n```",
             });
+
+  apply:
+    name: Apply
+    needs: plan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform init
+      - run: terraform apply -auto-approve
 ````
 
 ```text
