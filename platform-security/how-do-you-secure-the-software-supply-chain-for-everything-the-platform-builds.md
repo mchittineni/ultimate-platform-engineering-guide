@@ -98,17 +98,24 @@ spec:
   matchImageReferences:
     - glob: "ghcr.io/example/*"
   attestors:
-    - name: our-ci
+    - name: ourCi
       cosign:
         keyless:
           identities:
             - issuer: "https://token.actions.githubusercontent.com"
               subjectRegExp: "^https://github\\.com/example/[^/]+/\\.github/workflows/[^/]+@refs/heads/main$"
   # Provenance (built from our repo, on main, by our CI - not merely signed) is
-  # checked on the attestation; see the Kyverno ImageValidatingPolicy reference
-  # for the attestation functions in your Kyverno version.
+  # checked on the SLSA provenance attestation pushed by actions/attest above.
+  attestations:
+    - name: provenance
+      intoto:
+        type: https://slsa.dev/provenance/v1
   validations:
-    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.our-ci])).all(e, e > 0)"
+    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.ourCi])).all(e, e > 0)"
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.provenance, [attestors.ourCi])).all(e, e > 0) &&
+        images.containers.map(image, extractPayload(image, attestations.provenance).predicate.buildDefinition.externalParameters.workflow.ref == 'refs/heads/main').all(e, e)
+      message: "images must carry provenance from our CI on main"
 ---
 # Digest rule: production images must be pinned by digest, not a mutable tag.
 apiVersion: policies.kyverno.io/v1

@@ -81,8 +81,7 @@ spec:
 # Mutating: inject the defaults so tenants do not have to know them.
 # Runs BEFORE validation, so the policy above sees the injected values.
 # Kyverno 1.20 no longer runs kyverno.io/v1 ClusterPolicy; use the CEL types.
-# This port sets the pod-level defaults; container-level defaults need the
-# per-container expression in your Kyverno version.
+# orValue keeps a value a team has set and fills in only the absent ones.
 apiVersion: policies.kyverno.io/v1
 kind: MutatingPolicy
 metadata: { name: inject-platform-defaults }
@@ -103,9 +102,21 @@ spec:
           Object{
             spec: Object.spec{
               securityContext: Object.spec.securityContext{
-                runAsNonRoot: true,
-                seccompProfile: Object.spec.securityContext.seccompProfile{type: "RuntimeDefault"}
-              }
+                runAsNonRoot: object.spec.?securityContext.?runAsNonRoot.orValue(true),
+                seccompProfile: Object.spec.securityContext.seccompProfile{
+                  type: object.spec.?securityContext.?seccompProfile.?type.orValue("RuntimeDefault")
+                }
+              },
+              containers: object.spec.containers.map(c, Object.spec.containers{
+                name: c.name,
+                securityContext: Object.spec.containers.securityContext{
+                  allowPrivilegeEscalation: c.?securityContext.?allowPrivilegeEscalation.orValue(false),
+                  readOnlyRootFilesystem: c.?securityContext.?readOnlyRootFilesystem.orValue(true),
+                  capabilities: Object.spec.containers.securityContext.capabilities{
+                    drop: c.?securityContext.?capabilities.?drop.orValue(["ALL"])
+                  }
+                }
+              })
             }
           }
 ```

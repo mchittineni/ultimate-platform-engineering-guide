@@ -74,14 +74,14 @@ spec:
   matchImageReferences:
     - glob: "ghcr.io/example/*"
   attestors:
-    - name: our-ci
+    - name: ourCi
       cosign:
         keyless:
           identities:
             - issuer: "https://token.actions.githubusercontent.com"
               subjectRegExp: "^https://github\\.com/example/[^/]+/\\.github/workflows/release\\.yml@refs/heads/main$"
   validations:
-    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.our-ci])).all(e, e > 0)"
+    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.ourCi])).all(e, e > 0)"
 ```
 
 ```text
