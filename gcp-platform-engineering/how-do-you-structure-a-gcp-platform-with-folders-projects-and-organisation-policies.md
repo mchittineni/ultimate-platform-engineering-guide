@@ -71,7 +71,7 @@ Hierarchy shaped by the policies attached, not by the org chart.
   │     │     │                            compute.vmExternalIpAccess = deny
   │     │     │                            sql.restrictPublicIp = true
   │     │     │                            storage.publicAccessPrevention = enforced
-  │     │     │                            gcp.resourceLocations = eu-west1|us-east1
+  │     │     │                            gcp.resourceLocations = europe-west1|us-east1
   │     │     ├── proj: checkout-prod
   │     │     └── proj: search-prod      (one project per workload)
   │     └── folder: nonprod/             as prod, plus budget enforcement
@@ -105,7 +105,7 @@ spec:
   rules:
     - values:
         allowedValues:
-          - in:eu-west1-locations
+          - in:europe-west1-locations
           - in:us-east1-locations
   inheritFromParent: true
 ```
