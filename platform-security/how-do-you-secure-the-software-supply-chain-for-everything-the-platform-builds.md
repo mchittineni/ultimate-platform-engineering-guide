@@ -80,46 +80,61 @@ tags:
 ```yaml
 # Admission verification - the link that makes everything above meaningful.
 # Note it asserts the IDENTITY and the ISSUER, not a key.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Kyverno 1.20 no longer runs kyverno.io/v1 ClusterPolicy; use the CEL types.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata: { name: verify-image-provenance }
 spec:
-  webhookTimeoutSeconds: 10
-  rules:
-    - name: signed-by-our-ci
-      match:
-        any: [{ resources: { kinds: [Pod], namespaces: ["team-*"] } }]
-      verifyImages:
-        - imageReferences: ["ghcr.io/example/*"]
-          failureAction: Enforce # Audit first, for weeks, before this
-          attestors:
-            - entries:
-                - keyless:
-                    subject: "https://github.com/example/*/.github/workflows/*@refs/heads/main"
-                    issuer: "https://token.actions.githubusercontent.com"
-          # Provenance: built from our repo, on main, by our CI - not merely signed
-          attestations:
-            - predicateType: https://slsa.dev/provenance/v1
-              attestors:
-                - entries:
-                    - keyless:
-                        issuer: "https://token.actions.githubusercontent.com"
-                        subject: "https://github.com/example/*"
-              conditions:
-                - all:
-                    - key: "{{ buildDefinition.externalParameters.workflow.ref }}"
-                      operator: Equals
-                      value: "refs/heads/main"
-    - name: no-mutable-tags
-      match:
-        any: [{ resources: { kinds: [Pod], namespaces: ["team-*"] } }]
-      validate:
-        failureAction: Enforce
-        message: "production images must be referenced by digest"
-        pattern:
-          spec:
-            containers:
-              - image: "*@sha256:*"
+  validationActions: [Audit] # Audit first, for weeks, before Deny
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: tenant-namespace
+      expression: "request.namespace.startsWith('team-')"
+  matchImageReferences:
+    - glob: "ghcr.io/example/*"
+  attestors:
+    - name: ourCi
+      cosign:
+        keyless:
+          identities:
+            - issuer: "https://token.actions.githubusercontent.com"
+              subjectRegExp: "^https://github\\.com/example/[^/]+/\\.github/workflows/[^/]+@refs/heads/main$"
+  # Provenance (built from our repo, on main, by our CI - not merely signed) is
+  # checked on the SLSA provenance attestation pushed by actions/attest above.
+  attestations:
+    - name: provenance
+      intoto:
+        type: https://slsa.dev/provenance/v1
+  validations:
+    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.ourCi])).all(e, e > 0)"
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.provenance, [attestors.ourCi])).all(e, e > 0) &&
+        images.containers.map(image, extractPayload(image, attestations.provenance).predicate.buildDefinition.externalParameters.workflow.ref == 'refs/heads/main').all(e, e)
+      message: "images must carry provenance from our CI on main"
+---
+# Digest rule: production images must be pinned by digest, not a mutable tag.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata: { name: no-mutable-tags }
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: tenant-namespace
+      expression: "request.namespace.startsWith('team-')"
+  validations:
+    - expression: "object.spec.containers.all(c, c.image.contains('@sha256:'))"
+      message: "production images must be referenced by digest"
 ```
 
 ```text

@@ -30,7 +30,7 @@ tags:
 
 **Scope narrowly.** A webhook matching every resource and every operation adds latency to every API call and enlarges the blast radius enormously. Match only the resources, operations, and namespaces you need, and set a short timeout - the API server waits for you, so a slow webhook is a slow cluster.
 
-**Prefer built-in policy engines over custom webhooks.** Kyverno and Gatekeeper are mature, expose policies as declarative resources, and support audit-before-enforce and generation of resources. Kubernetes also has native ValidatingAdmissionPolicy using CEL (GA since 1.30), which runs in-process - no webhook to keep available, so no fail-closed outage risk. Its mutating counterpart, MutatingAdmissionPolicy, reached GA in 1.36, so common defaulting - labels, security context, tolerations - no longer needs a webhook either. For anything expressible in CEL, native policy is now the lowest-risk option and worth naming. The engines are converging on the same model: Kyverno now offers CEL-based policy types alongside its classic `ClusterPolicy`, and Gatekeeper can generate native policies from its templates.
+**Prefer built-in policy engines over custom webhooks.** Kyverno and Gatekeeper are mature, expose policies as declarative resources, and support audit-before-enforce and generation of resources. Kubernetes also has native ValidatingAdmissionPolicy using CEL (GA since 1.30), which runs in-process - no webhook to keep available, so no fail-closed outage risk. Its mutating counterpart, MutatingAdmissionPolicy, reached GA in 1.36, so common defaulting - labels, security context, tolerations - no longer needs a webhook either. For anything expressible in CEL, native policy is now the lowest-risk option and worth naming. The engines are converging on the same model: Kyverno has replaced its classic `ClusterPolicy`, which stopped running in 1.20, with CEL-based policy types, and Gatekeeper can generate native policies from its templates.
 
 **Always audit before enforcing.** Run a new policy in audit mode, count the violations, fix or exempt them, then switch to enforce. Turning on a policy that instantly rejects a quarter of existing workloads is a self-inflicted outage, and it is the most common way platform teams lose credibility with tenants.
 
@@ -80,28 +80,53 @@ spec:
 ```yaml
 # Mutating: inject the defaults so tenants do not have to know them.
 # Runs BEFORE validation, so the policy above sees the injected values.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Kyverno 1.20 no longer runs kyverno.io/v1 ClusterPolicy; use the CEL types.
+# orValue keeps a value a team has set and fills in only the absent ones.
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
 metadata: { name: inject-platform-defaults }
 spec:
-  rules:
-    - name: harden-pod-security
-      match:
-        any: [{ resources: { kinds: [Pod], namespaces: ["team-*"] } }]
-      mutate:
-        patchStrategicMerge:
-          spec:
-            securityContext:
-              +(runAsNonRoot): true
-              +(seccompProfile): { type: RuntimeDefault }
-            containers:
-              - (name): "*"
-                securityContext:
-                  +(allowPrivilegeEscalation): false
-                  +(readOnlyRootFilesystem): true
-                  +(capabilities): { drop: ["ALL"] }
-      # `+()` adds only when absent - a team that deliberately set a value keeps
-      # it, and the deviation is then visible in review rather than overwritten.
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: tenant-namespace
+      expression: "request.namespace.startsWith('team-')"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            spec: Object.spec{
+              securityContext: Object.spec.securityContext{
+                runAsNonRoot: object.spec.?securityContext.?runAsNonRoot.orValue(true),
+                seccompProfile: Object.spec.securityContext.seccompProfile{
+                  type: object.spec.?securityContext.?seccompProfile.?type.orValue("RuntimeDefault")
+                }
+              },
+              containers: object.spec.containers.map(c, Object.spec.containers{
+                name: c.name,
+                securityContext: Object.spec.containers.securityContext{
+                  allowPrivilegeEscalation: c.?securityContext.?allowPrivilegeEscalation.orValue(false),
+                  readOnlyRootFilesystem: c.?securityContext.?readOnlyRootFilesystem.orValue(true)
+                }
+              })
+            }
+          }
+    # Lists such as capabilities.drop cannot be set by ApplyConfiguration.
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          lists.range(object.spec.containers.size())
+            .filter(i, !has(object.spec.containers[i].securityContext.capabilities))
+            .map(i, JSONPatch{
+              op: "add",
+              path: "/spec/containers/" + string(i) + "/securityContext/capabilities",
+              value: Object.spec.containers.securityContext.capabilities{drop: ["ALL"]}
+            })
 ```
 
 ```text
