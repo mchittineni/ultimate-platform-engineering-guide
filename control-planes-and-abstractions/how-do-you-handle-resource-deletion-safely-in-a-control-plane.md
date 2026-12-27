@@ -22,7 +22,7 @@ tags:
 **The layered defences, and you want several because each one has a bypass:**
 
 - **Deletion policy on the managed resource.** Set it to orphan for anything stateful, so removing the control-plane object leaves the real resource in place, tagged as orphaned. You can always clean up deliberately later; you cannot un-drop a database. In Crossplane v2 the namespaced managed resources no longer have a `deletionPolicy` field - the equivalent is `managementPolicies` that omit `Delete` (for example `["Create", "Observe", "Update", "LateInitialize"]`), which the composition should set for every stateful resource.
-- **Admission policy on delete.** Reject deletion of production stateful claims unless a specific annotation is present. The annotation is the explicit act - it cannot be produced by a namespace deletion or a Git prune.
+- **Admission policy on delete.** Reject deletion of production stateful claims unless a specific annotation is present. The annotation is the explicit act - it cannot be produced by a namespace deletion or a Git prune. A resource with no environment label is treated as production: it still needs the annotation to be deleted, and the policy reports that rule rather than an evaluation error. Only an environment label with a value other than `production` (for example `staging`) lets the check be skipped.
 - **Cloud-side protection.** Deletion protection on the database, object lock or versioning on buckets, `prevent_destroy` on Terraform resources. This is the backstop for when your control plane is the thing that is wrong.
 - **Turn off automatic pruning for stateful resources.** GitOps pruning is correct for Deployments and dangerous for databases. Scope it by resource type, or exclude stateful claims from prune entirely.
 - **Finalizers to sequence cleanup**, so credentials are revoked and snapshots taken before anything is released - and with an escape route, because a stuck finalizer blocks namespace deletion indefinitely.
@@ -43,6 +43,8 @@ kind: PostgresInstance
 metadata:
   name: checkout-db
   namespace: team-payments
+  labels:
+    platform.example.com/environment: production
   annotations:
     # GitOps must not prune this even if the directory disappears
     argocd.argoproj.io/sync-options: Prune=false
@@ -72,8 +74,13 @@ spec:
         operations: ["DELETE"]
         resources: ["postgresinstances", "buckets", "queues"]
   matchConditions:
-    - name: production-only
-      expression: "oldObject.metadata.labels['platform.example.com/environment'] == 'production'"
+    # Skip the check only when the resource is clearly marked as not production.
+    # A missing label is not an error: the resource stays protected.
+    - name: not-clearly-non-production
+      expression: >-
+        !(has(oldObject.metadata.labels) &&
+          'platform.example.com/environment' in oldObject.metadata.labels &&
+          oldObject.metadata.labels['platform.example.com/environment'] != 'production')
   validations:
     - expression: >
         has(oldObject.metadata.annotations) &&
