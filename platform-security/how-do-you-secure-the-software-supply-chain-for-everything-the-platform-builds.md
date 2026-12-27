@@ -94,7 +94,7 @@ spec:
         resources: ["pods"]
   matchConditions:
     - name: tenant-namespace
-      expression: "namespaceObject.metadata.name.startsWith('team-')"
+      expression: "request.namespace.startsWith('team-')"
   matchImageReferences:
     - glob: "ghcr.io/example/*"
   attestors:
@@ -131,7 +131,7 @@ spec:
         resources: ["pods"]
   matchConditions:
     - name: tenant-namespace
-      expression: "namespaceObject.metadata.name.startsWith('team-')"
+      expression: "request.namespace.startsWith('team-')"
   validations:
     - expression: "object.spec.containers.all(c, c.image.contains('@sha256:'))"
       message: "production images must be referenced by digest"

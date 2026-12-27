@@ -70,7 +70,7 @@ spec:
         resources: ["pods"]
   matchConditions:
     - name: tenant-namespace
-      expression: "namespaceObject.metadata.name.startsWith('team-')"
+      expression: "request.namespace.startsWith('team-')"
   matchImageReferences:
     - glob: "ghcr.io/example/*"
   attestors:

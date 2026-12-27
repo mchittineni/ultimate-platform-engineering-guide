@@ -30,7 +30,7 @@ tags:
 
 **Scope narrowly.** A webhook matching every resource and every operation adds latency to every API call and enlarges the blast radius enormously. Match only the resources, operations, and namespaces you need, and set a short timeout - the API server waits for you, so a slow webhook is a slow cluster.
 
-**Prefer built-in policy engines over custom webhooks.** Kyverno and Gatekeeper are mature, expose policies as declarative resources, and support audit-before-enforce and generation of resources. Kubernetes also has native ValidatingAdmissionPolicy using CEL (GA since 1.30), which runs in-process - no webhook to keep available, so no fail-closed outage risk. Its mutating counterpart, MutatingAdmissionPolicy, reached GA in 1.36, so common defaulting - labels, security context, tolerations - no longer needs a webhook either. For anything expressible in CEL, native policy is now the lowest-risk option and worth naming. The engines are converging on the same model: Kyverno now offers CEL-based policy types alongside its classic `ClusterPolicy`, and Gatekeeper can generate native policies from its templates.
+**Prefer built-in policy engines over custom webhooks.** Kyverno and Gatekeeper are mature, expose policies as declarative resources, and support audit-before-enforce and generation of resources. Kubernetes also has native ValidatingAdmissionPolicy using CEL (GA since 1.30), which runs in-process - no webhook to keep available, so no fail-closed outage risk. Its mutating counterpart, MutatingAdmissionPolicy, reached GA in 1.36, so common defaulting - labels, security context, tolerations - no longer needs a webhook either. For anything expressible in CEL, native policy is now the lowest-risk option and worth naming. The engines are converging on the same model: Kyverno has replaced its classic `ClusterPolicy`, which stopped running in 1.20, with CEL-based policy types, and Gatekeeper can generate native policies from its templates.
 
 **Always audit before enforcing.** Run a new policy in audit mode, count the violations, fix or exempt them, then switch to enforce. Turning on a policy that instantly rejects a quarter of existing workloads is a self-inflicted outage, and it is the most common way platform teams lose credibility with tenants.
 
@@ -94,7 +94,7 @@ spec:
         resources: ["pods"]
   matchConditions:
     - name: tenant-namespace
-      expression: "namespaceObject.metadata.name.startsWith('team-')"
+      expression: "request.namespace.startsWith('team-')"
   mutations:
     - patchType: ApplyConfiguration
       applyConfiguration:
@@ -111,14 +111,22 @@ spec:
                 name: c.name,
                 securityContext: Object.spec.containers.securityContext{
                   allowPrivilegeEscalation: c.?securityContext.?allowPrivilegeEscalation.orValue(false),
-                  readOnlyRootFilesystem: c.?securityContext.?readOnlyRootFilesystem.orValue(true),
-                  capabilities: Object.spec.containers.securityContext.capabilities{
-                    drop: c.?securityContext.?capabilities.?drop.orValue(["ALL"])
-                  }
+                  readOnlyRootFilesystem: c.?securityContext.?readOnlyRootFilesystem.orValue(true)
                 }
               })
             }
           }
+    # Lists such as capabilities.drop cannot be set by ApplyConfiguration.
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          lists.range(object.spec.containers.size())
+            .filter(i, !has(object.spec.containers[i].securityContext.capabilities))
+            .map(i, JSONPatch{
+              op: "add",
+              path: "/spec/containers/" + string(i) + "/securityContext/capabilities",
+              value: Object.spec.containers.securityContext.capabilities{drop: ["ALL"]}
+            })
 ```
 
 ```text
