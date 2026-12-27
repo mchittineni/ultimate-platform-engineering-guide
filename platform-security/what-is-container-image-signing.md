@@ -55,27 +55,33 @@ cosign verify "$IMAGE" \
 ```yaml
 # The cluster side: no Pod in tenant namespaces runs unless its image was signed
 # by the release workflow of a repository in our organisation.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Kyverno 1.20 no longer runs kyverno.io/v1 ClusterPolicy; use the CEL types.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: require-signed-images
 spec:
-  webhookTimeoutSeconds: 10
-  rules:
-    - name: signed-by-our-ci
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: ["team-*"]
-      verifyImages:
-        - imageReferences: ["ghcr.io/example/*"]
-          failureAction: Audit # measure first; switch to Enforce later
-          attestors:
-            - entries:
-                - keyless:
-                    subject: "https://github.com/example/*/.github/workflows/release.yml@refs/heads/main"
-                    issuer: "https://token.actions.githubusercontent.com"
+  validationActions: [Audit] # measure first; switch to Deny later
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: tenant-namespace
+      expression: "namespaceObject.metadata.name.startsWith('team-')"
+  matchImageReferences:
+    - glob: "ghcr.io/example/*"
+  attestors:
+    - name: our-ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: "https://token.actions.githubusercontent.com"
+              subjectRegExp: "^https://github\\.com/example/[^/]+/\\.github/workflows/release\\.yml@refs/heads/main$"
+  validations:
+    - expression: "images.containers.map(image, verifyImageSignatures(image, [attestors.our-ci])).all(e, e > 0)"
 ```
 
 ```text

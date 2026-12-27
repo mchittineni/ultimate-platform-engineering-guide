@@ -80,28 +80,34 @@ spec:
 ```yaml
 # Mutating: inject the defaults so tenants do not have to know them.
 # Runs BEFORE validation, so the policy above sees the injected values.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# Kyverno 1.20 no longer runs kyverno.io/v1 ClusterPolicy; use the CEL types.
+# This port sets the pod-level defaults; container-level defaults need the
+# per-container expression in your Kyverno version.
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
 metadata: { name: inject-platform-defaults }
 spec:
-  rules:
-    - name: harden-pod-security
-      match:
-        any: [{ resources: { kinds: [Pod], namespaces: ["team-*"] } }]
-      mutate:
-        patchStrategicMerge:
-          spec:
-            securityContext:
-              +(runAsNonRoot): true
-              +(seccompProfile): { type: RuntimeDefault }
-            containers:
-              - (name): "*"
-                securityContext:
-                  +(allowPrivilegeEscalation): false
-                  +(readOnlyRootFilesystem): true
-                  +(capabilities): { drop: ["ALL"] }
-      # `+()` adds only when absent - a team that deliberately set a value keeps
-      # it, and the deviation is then visible in review rather than overwritten.
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: tenant-namespace
+      expression: "namespaceObject.metadata.name.startsWith('team-')"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            spec: Object.spec{
+              securityContext: Object.spec.securityContext{
+                runAsNonRoot: true,
+                seccompProfile: Object.spec.securityContext.seccompProfile{type: "RuntimeDefault"}
+              }
+            }
+          }
 ```
 
 ```text
