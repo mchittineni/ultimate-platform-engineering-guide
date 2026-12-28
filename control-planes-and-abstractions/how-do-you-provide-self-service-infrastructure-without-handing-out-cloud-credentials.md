@@ -116,11 +116,15 @@ spec:
         (has(object.metadata.annotations) &&
          'platform.example.com/budget-approved-by' in object.metadata.annotations)
       message: "size: large requires a platform.example.com/budget-approved-by annotation"
-    # Production must keep point-in-time recovery
+    # Production must keep point-in-time recovery. A missing label is not an
+    # error: only a database clearly labelled non-production skips this rule,
+    # so an unlabelled database with pitr: false gets this message.
     - expression: >
-        object.metadata.labels['platform.example.com/environment'] != 'production' ||
+        (has(object.metadata.labels) &&
+         'platform.example.com/environment' in object.metadata.labels &&
+         object.metadata.labels['platform.example.com/environment'] != 'production') ||
         object.spec.pitr == true
-      message: "production databases must enable pitr"
+      message: "production databases must enable pitr (a database with no environment label is treated as production)"
 ```
 
 ## Interview tips
