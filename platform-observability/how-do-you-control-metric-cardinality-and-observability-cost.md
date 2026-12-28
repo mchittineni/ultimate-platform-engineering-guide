@@ -67,7 +67,9 @@ The multiplication that causes the incident:
 ```yaml
 # Enforce at collection, because review will not catch it reliably.
 processors:
-  # 1. Forbidden label keys - dropped before they reach storage
+  # 1. Forbidden label keys - a datapoint with one of these keys drops the whole
+  #    metric (every series of it), not just the label. To remove only the label,
+  #    use a transform with delete_key(attributes, "user_id") instead.
   filter/forbidden_labels:
     error_mode: ignore
     metrics:
@@ -85,8 +87,11 @@ processors:
     metric_statements:
       - context: datapoint
         statements:
-          - 'replace_pattern(attributes["http.route"], "/[0-9]+", "/{id}")'
+          # UUID first: the numeric rules would otherwise consume the leading digits
           - 'replace_pattern(attributes["http.route"], "/[0-9a-f]{8}-[0-9a-f-]+", "/{uuid}")'
+          # Numeric IDs. Not anchored to a trailing slash: that would consume the "/"
+          # and leave the next ID in /1/2/ unmatched. Suffixes such as .json are kept.
+          - 'replace_pattern(attributes["http.route"], "/[0-9]+", "/{id}")'
 
   # 3. Per-tenant series limit - a noisy tenant cannot degrade everyone
   #    (enforced in the gateway; exceeding it drops and alerts, loudly)

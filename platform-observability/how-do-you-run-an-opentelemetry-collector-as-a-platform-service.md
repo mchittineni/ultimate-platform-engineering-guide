@@ -79,10 +79,16 @@ spec:
         routing_key: traceID
         protocol: { otlp: { tls: { insecure: false } } }
         resolver: { k8s: { service: gateway-collector.observability } }
+      # traceID routing is valid only for traces and logs. Metrics have no trace
+      # ID, so they are routed by service name in their own exporter.
+      loadbalancing/metrics:
+        routing_key: service
+        protocol: { otlp: { tls: { insecure: false } } }
+        resolver: { k8s: { service: gateway-collector.observability } }
     service:
       pipelines:
         traces: { receivers: [otlp], processors: [memory_limiter, k8sattributes, resource, batch], exporters: [loadbalancing] }
-        metrics: { receivers: [otlp], processors: [memory_limiter, k8sattributes, resource, batch], exporters: [loadbalancing] }
+        metrics: { receivers: [otlp], processors: [memory_limiter, k8sattributes, resource, batch], exporters: [loadbalancing/metrics] }
 ```
 
 ```yaml
