@@ -89,7 +89,7 @@ spec:
     limits.cpu: "80"
     persistentvolumeclaims: "20"
     count/pods: "200" # object counts protect etcd, not just nodes
-    count/services.loadbalancers: "2" # each one is a cloud bill
+    services.loadbalancers: "2" # each one is a cloud bill
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
