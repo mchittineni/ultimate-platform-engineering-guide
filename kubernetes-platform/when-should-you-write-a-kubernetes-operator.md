@@ -97,6 +97,8 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
     //    This function will run thousands of times against the same object.
     //    Server-side apply sends the desired spec as-is, so spec changes land and
     //    manual drift is reverted.
+    // If an HPA manages the Deployment's replicas, leave spec.replicas unset in
+    // desiredObjects. Otherwise ForceOwnership resets the HPA's value on every reconcile.
     for _, obj := range r.desiredObjects(&svc) { // Deployment, HPA, PDB, SLO rules
         if err := controllerutil.SetControllerReference(&svc, obj, r.Scheme); err != nil {
             return ctrl.Result{}, err
@@ -107,6 +109,8 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
             return ctrl.Result{}, err
         }
         obj.GetObjectKind().SetGroupVersionKind(gvk)
+        // client.Apply as a Patch argument is deprecated in newer controller-runtime
+        // releases; client.Client.Apply, which takes an apply configuration, replaces it.
         if err := r.Patch(ctx, obj, client.Apply, client.FieldOwner("service-controller"), client.ForceOwnership); err != nil {
             return ctrl.Result{}, err // requeue with backoff
         }
