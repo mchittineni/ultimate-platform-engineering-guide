@@ -87,12 +87,31 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
         return ctrl.Result{}, r.Update(ctx, &svc)
     }
 
-    // 3. IDEMPOTENT: CreateOrUpdate, never blind Create. This function will run
-    //    thousands of times against the same object.
+    // Add the finalizer before creating any external resource, so deletion always
+    // runs cleanupExternal. The update triggers another reconcile, so return here.
+    if controllerutil.AddFinalizer(&svc, finalizerName) {
+        return ctrl.Result{}, r.Update(ctx, &svc)
+    }
+
+    // 3. IDEMPOTENT: apply the desired state on every reconcile, never blind Create.
+    //    This function will run thousands of times against the same object.
+    //    Server-side apply sends the desired spec as-is, so spec changes land and
+    //    manual drift is reverted.
+    // If an HPA manages the Deployment's replicas, leave spec.replicas unset in
+    // desiredObjects. Otherwise ForceOwnership resets the HPA's value on every reconcile.
     for _, obj := range r.desiredObjects(&svc) { // Deployment, HPA, PDB, SLO rules
-        if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, obj, func() error {
-            return controllerutil.SetControllerReference(&svc, obj, r.Scheme)
-        }); err != nil {
+        if err := controllerutil.SetControllerReference(&svc, obj, r.Scheme); err != nil {
+            return ctrl.Result{}, err
+        }
+        // Server-side apply rejects objects without apiVersion and kind, so set them.
+        gvk, err := apiutil.GVKForObject(obj, r.Scheme)
+        if err != nil {
+            return ctrl.Result{}, err
+        }
+        obj.GetObjectKind().SetGroupVersionKind(gvk)
+        // client.Apply as a Patch argument is deprecated in newer controller-runtime
+        // releases; client.Client.Apply, which takes an apply configuration, replaces it.
+        if err := r.Patch(ctx, obj, client.Apply, client.FieldOwner("service-controller"), client.ForceOwnership); err != nil {
             return ctrl.Result{}, err // requeue with backoff
         }
     }
@@ -109,6 +128,7 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 - Say that composition should be tried before code, and name Crossplane compositions. Candidates who reach straight for controller-runtime look inexperienced rather than capable.
 - Level-triggered, idempotent reconciliation is the concept to demonstrate - decide from observed state, not from the event.
 - Finalizer deadlock blocking namespace deletion is the specific operational war story worth mentioning; it is the most common real operator failure.
+- Expect the follow-up "why not just Create or CreateOrUpdate with the desired object?" CreateOrUpdate first reads the live object into the argument, so any desired field you set before the call is overwritten. Set desired fields inside the mutate function, or use server-side apply, which sends the desired state directly.
 - "Do not write an operator for software you could consume as a managed service" is a strong, defensible position and shows you weigh operational cost over technical interest.
 
 ---
