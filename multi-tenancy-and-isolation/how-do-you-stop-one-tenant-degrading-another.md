@@ -29,7 +29,7 @@ tags:
 | Node network           | A batch job saturates the NIC for co-located pods                | Bandwidth annotations, or separate node pools  |
 | Cloud API rate limits  | Tenant's controller exhausts the shared quota                    | Per-tenant rate limiting; separate credentials |
 | Observability pipeline | High-cardinality metrics degrade queries for everyone            | Cardinality limits, per-tenant ingest quotas   |
-| Load balancers         | Each Service of type LoadBalancer is a cloud resource and a bill | Quota on `count/services.loadbalancers`        |
+| Load balancers         | Each Service of type LoadBalancer is a cloud resource and a bill | Quota on `services.loadbalancers`              |
 | PersistentVolumes      | Unbounded provisioning exhausts quota or budget                  | PVC count and storage quotas                   |
 
 The first two rows are the distinctly platform-level ones, and they are why compute quotas alone do not make a cluster safely multi-tenant.
@@ -59,7 +59,7 @@ spec:
     limits.memory: 120Gi
     requests.ephemeral-storage: 40Gi # unbounded logs fill the node disk
     count/pods: "200" # protects etcd and the scheduler
-    count/services.loadbalancers: "2" # each one is a cloud resource and a bill
+    services.loadbalancers: "2" # each one is a cloud resource and a bill
     persistentvolumeclaims: "20"
 ---
 apiVersion: v1
