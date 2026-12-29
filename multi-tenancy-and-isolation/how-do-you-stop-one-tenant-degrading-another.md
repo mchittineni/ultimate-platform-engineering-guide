@@ -91,12 +91,23 @@ preemptionPolicy: Never # batch never evicts anyone else
 # API server fairness - the control that compute quotas cannot provide.
 # A tenant controller with a list/watch storm is confined to its own share.
 apiVersion: flowcontrol.apiserver.k8s.io/v1
+kind: PriorityLevelConfiguration
+metadata: { name: tenant-workloads }
+spec:
+  type: Limited
+  limited:
+    nominalConcurrencyShares: 20 # relative weight, tune alongside other levels
+    limitResponse:
+      type: Queue
+      queuing: { queues: 64, handSize: 8, queueLengthLimit: 50 }
+---
+apiVersion: flowcontrol.apiserver.k8s.io/v1
 kind: FlowSchema
 metadata: { name: tenant-controllers }
 spec:
   priorityLevelConfiguration: { name: tenant-workloads }
   matchingPrecedence: 1000
-  distinguisherMethod: { type: ByUser } # one tenant cannot starve another
+  distinguisherMethod: { type: ByUser } # separate flows by service account
   rules:
     - subjects:
         - kind: ServiceAccount
@@ -105,6 +116,8 @@ spec:
         - verbs: ["list", "watch", "get"]
           apiGroups: ["*"]
           resources: ["*"]
+          clusterScope: true # includes lists across all namespaces
+          namespaces: ["*"]
 ```
 
 ## Interview tips
