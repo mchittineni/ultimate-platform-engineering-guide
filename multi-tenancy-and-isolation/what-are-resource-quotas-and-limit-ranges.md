@@ -33,7 +33,7 @@ Quotas can also be scoped, for example to pods with a particular PriorityClass, 
 - **`min` and `max`** bound individual resources. The example caps memory per container and uses the namespace quota to bound total CPU requests.
 - **`maxLimitRequestRatio`** stops a container requesting a tiny amount while setting a huge limit, which is a way of overcommitting a node without paying for it in quota.
 
-**How they fit together.** The limit range makes every pod well-formed; the quota bounds the sum. Without the limit range, the quota rejects undeclared pods. Without the quota, the limit range stops giant pods but not a thousand medium ones.
+**How they fit together.** The limit range makes every pod well-formed; the quota bounds the sum. CPU and memory quotas can reject pods with missing requests. An ephemeral storage quota alone lets a pod omit its storage request, so the LimitRange supplies one. The kubelet can evict a pod that exceeds its local storage limit. Without the quota, the limit range stops giant pods but not a thousand medium ones.
 
 **Who the user is.** Application teams live inside these limits, usually without writing them. The platform generates both objects for each tenant namespace from the tenant's tier or declared allowance, and gives teams a way to see current usage against quota - ideally with an alert at around 80% rather than a surprise rejection during a deploy.
 
@@ -50,7 +50,8 @@ spec:
     requests.cpu: "40"
     requests.memory: 80Gi
     limits.memory: 120Gi
-    requests.ephemeral-storage: 40Gi # stops log floods filling node disks
+    requests.ephemeral-storage: 40Gi # namespace budget for storage requests
+    limits.ephemeral-storage: 80Gi # sum of declared storage limits
     persistentvolumeclaims: "20"
     requests.storage: 1Ti
     count/pods: "200" # protects etcd and the scheduler
@@ -62,8 +63,8 @@ metadata: { name: container-defaults, namespace: team-search }
 spec:
   limits:
     - type: Container
-      defaultRequest: { cpu: 100m, memory: 128Mi } # applied when omitted
-      default: { memory: 512Mi } # default memory limit; CPU limit left unset
+      defaultRequest: { cpu: 100m, memory: 128Mi, ephemeral-storage: 500Mi }
+      default: { memory: 512Mi, ephemeral-storage: 2Gi } # excess log usage can trigger eviction
       min: { cpu: 10m, memory: 32Mi }
       max: { memory: 16Gi } # Kubernetes would also use max.cpu as the default CPU limit
       maxLimitRequestRatio: { memory: "4" }
@@ -77,6 +78,7 @@ Resource                       Used    Hard
 --------                       ----    ----
 count/pods                     143     200
 services.loadbalancers         1       2
+limits.ephemeral-storage       48Gi    80Gi
 limits.memory                  96Gi    120Gi
 persistentvolumeclaims         6       20
 requests.cpu                   31500m  40
