@@ -41,10 +41,10 @@ tags:
 - **Keep the old path as the source of truth during dual writes.** The new path writes alongside, and you compare rather than trust it, until you deliberately cut over. Reversal is then simply ceasing to read the new data.
 - **Make consumers idempotent** so replaying or correcting events is safe.
 - **Namespace cache keys by variant.** If the flag affects a cached value, the key must include the variant. The old path then reads its own keys and a rollback is clean.
-- **Gate side effects behind a second, separately controlled switch,** so you can enable the new logic while suppressing outbound effects. This lets you run the new path in shadow mode and compare its output before anything leaves the building.
+- **Use a second switch to choose which result drives side effects.** During shadow mode the new engine computes a candidate price while checkout still charges the legacy price.
 - **Write the remediation runbook before the rollout**, not after. If the new path can mis-price an order, the reconciliation and refund procedure should exist before phase one.
 
-**Shadow mode is the strongest mitigation.** Run the new path, record what it would have done, and compare against the old path's actual output - with no side effects emitted. Most correctness bugs are found with zero customer impact, and the flag rollout that follows carries far less risk.
+**Shadow mode is the strongest mitigation.** Run the new path, record what it would have done, and compare against the old path's actual output. Only the live path emits customer-facing side effects. Most correctness bugs are found with zero customer impact, and the flag rollout that follows carries far less risk.
 
 ## Example
 
@@ -74,29 +74,28 @@ A rollback that appeared not to work, and why.
 ```
 
 ```python
-# Two switches, not one: the logic and its side effects controlled separately.
-# This is what makes shadow mode possible.
+# The first switch runs the new engine. The second makes its result live.
 def complete_order(order, user):
     ctx = user.flag_ctx
+    enabled = flags.enabled("new-pricing-engine", default=False, ctx=ctx)
+    live = enabled and flags.enabled("new-pricing-side-effects", default=False, ctx=ctx)
 
-    if flags.enabled("new-pricing-engine", default=False, ctx=ctx):
-        total = new_pricing.total(order)
-        # Cache key includes the variant, so a rollback does not serve poisoned
-        # values to users the flag never applied to.
-        cache.set(f"price:v2:{order.sku}:{order.region}", total, ttl=6 * 3600)
+    if enabled:
+        candidate = new_pricing.total(order)
+        cache.set(f"price:v2:{order.sku}:{order.region}", candidate, ttl=6 * 3600)
+
+    if live:
+        total = candidate
     else:
         total = legacy_pricing.total(order)
         cache.set(f"price:v1:{order.sku}:{order.region}", total, ttl=6 * 3600)
+        if enabled:
+            shadow.record("new-pricing", order, computed=candidate, baseline=total)
 
-    # SEPARATE switch for anything irreversible. Off during shadow and during
-    # early ramp phases: the new path runs and is compared, but nothing leaves.
-    if flags.enabled("new-pricing-side-effects", default=False, ctx=ctx):
-        payments.capture(order, total)
-        email.send_confirmation(order, total)
-        events.publish("order.created", order, total)
-    else:
-        shadow.record("new-pricing", order, computed=total,
-                      baseline=legacy_pricing.total(order))
+    # Checkout always runs once, including during shadow mode and after rollback.
+    payments.capture(order, total)
+    email.send_confirmation(order, total)
+    events.publish("order.created", order, total)
     return total
 ```
 
@@ -122,7 +121,7 @@ The pre-rollout checklist that this question is really asking about:
 - "A flag protects behaviour, not state" is the sentence. Lead with it and the rest of the answer writes itself.
 - Give the list of side effects, and single out the cache as the one that makes a rollback appear to fail. That specific example is memorable and very common.
 - Events consumed downstream are the second key example, because they turn your incident into other teams' incidents.
-- The two-switch pattern - logic and side effects controlled separately - is the concrete design answer and enables shadow mode.
+- The two-switch pattern - compute a candidate and promote it separately - is the concrete design answer and enables shadow mode.
 - Shadow mode as the strongest mitigation, finding correctness bugs at zero customer impact, is the senior recommendation.
 - "The remediation runbook exists before phase one" is the discipline point, and it reframes the rollout plan as including its own failure.
 

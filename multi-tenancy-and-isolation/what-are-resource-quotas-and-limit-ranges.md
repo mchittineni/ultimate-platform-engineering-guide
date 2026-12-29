@@ -21,7 +21,7 @@ tags:
 
 - **Compute:** `requests.cpu`, `requests.memory`, `limits.cpu`, `limits.memory`, and `requests.ephemeral-storage`.
 - **Storage:** total `requests.storage` and the number of `persistentvolumeclaims`, optionally per StorageClass.
-- **Object counts:** `count/pods`, `count/services.loadbalancers`, `count/configmaps`, `count/secrets`, and similar. These protect the control plane and your cloud bill, not just node capacity.
+- **Object counts:** `count/pods`, `services.loadbalancers`, `count/configmaps`, `count/secrets`, and similar. These protect the control plane and your cloud bill, not just node capacity.
 
 Quotas can also be scoped, for example to pods with a particular PriorityClass, so a team gets a small allowance of high-priority capacity and a larger allowance of ordinary capacity.
 
@@ -54,7 +54,7 @@ spec:
     persistentvolumeclaims: "20"
     requests.storage: 1Ti
     count/pods: "200" # protects etcd and the scheduler
-    count/services.loadbalancers: "2" # each one is a cloud resource and a bill
+    services.loadbalancers: "2" # each one is a cloud resource and a bill
 ---
 apiVersion: v1
 kind: LimitRange
@@ -76,7 +76,7 @@ Namespace:                     team-search
 Resource                       Used    Hard
 --------                       ----    ----
 count/pods                     143     200
-count/services.loadbalancers   1       2
+services.loadbalancers         1       2
 limits.memory                  96Gi    120Gi
 persistentvolumeclaims         6       20
 requests.cpu                   31500m  40
