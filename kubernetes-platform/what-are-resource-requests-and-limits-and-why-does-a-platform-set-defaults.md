@@ -31,7 +31,7 @@ A BestEffort Pod is the one the kubelet sacrifices when a node runs short of mem
 
 **Why the platform sets defaults.** Left alone, you get three failure modes. Pods with no requests pack too densely, and a busy node starts evicting them. Pods with huge, guessed requests strand capacity and cost money. And without requests, cost attribution and quotas do not work, because both are calculated from requests. Most developers cannot tell you whether their service needs 200m or 2 cores - and they should not have to on day one. So the platform provides:
 
-- **A LimitRange per tenant namespace** that injects default requests and limits into containers that set none, plus minimums and maximums so nobody requests a whole node by accident.
+- **A LimitRange per tenant namespace** that injects default requests and limits into containers that set none, plus minimum requests and a memory ceiling for each container.
 - **A ResourceQuota per namespace** that caps the total a team can request. Once a quota covers CPU or memory, every Pod in that namespace _must_ carry requests - the LimitRange defaults are what keep that from rejecting everything.
 - **Size presets in the service specification** - `size: small | medium | large` mapped to tested request and limit values, so a developer picks a T-shirt size rather than a number.
 - **Admission validation** that rejects anything that slipped through without requests - see [admission control as a platform lever](./what-is-admission-control-and-how-do-you-use-it-as-a-platform-lever.md).
@@ -53,7 +53,7 @@ spec:
       defaultRequest: { cpu: 100m, memory: 256Mi } # injected when a container sets none
       default: { memory: 512Mi } # default memory limit; no default CPU limit, deliberately
       min: { cpu: 10m, memory: 32Mi }
-      max: { cpu: "4", memory: 16Gi } # stops accidental whole-node requests
+      max: { memory: 16Gi } # Kubernetes would also use max.cpu as the default CPU limit
 ---
 apiVersion: v1
 kind: ResourceQuota

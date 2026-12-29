@@ -30,7 +30,7 @@ Quotas can also be scoped, for example to pods with a particular PriorityClass, 
 **LimitRange - the per-object rules.** Also enforced at admission, it applies to each container, pod, or PVC individually:
 
 - **`defaultRequest` and `default`** fill in a request and a limit for containers that omit them. This keeps pods out of the BestEffort quality-of-service class, which is evicted first under pressure, and keeps them countable against quota.
-- **`min` and `max`** reject containers that are too small to be useful or too large to schedule fairly - no single 64-CPU pod in a shared namespace.
+- **`min` and `max`** bound individual resources. The example caps memory per container and uses the namespace quota to bound total CPU requests.
 - **`maxLimitRequestRatio`** stops a container requesting a tiny amount while setting a huge limit, which is a way of overcommitting a node without paying for it in quota.
 
 **How they fit together.** The limit range makes every pod well-formed; the quota bounds the sum. Without the limit range, the quota rejects undeclared pods. Without the quota, the limit range stops giant pods but not a thousand medium ones.
@@ -65,7 +65,7 @@ spec:
       defaultRequest: { cpu: 100m, memory: 128Mi } # applied when omitted
       default: { memory: 512Mi } # default memory limit; CPU limit left unset
       min: { cpu: 10m, memory: 32Mi }
-      max: { cpu: "8", memory: 16Gi } # no single giant container
+      max: { memory: 16Gi } # Kubernetes would also use max.cpu as the default CPU limit
       maxLimitRequestRatio: { memory: "4" }
 ```
 
