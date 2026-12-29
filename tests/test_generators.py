@@ -6,6 +6,7 @@ committed output fails here as well as in the validate job.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -121,6 +122,26 @@ class RelatedBlockTests(unittest.TestCase):
     def test_rule_inside_code_fence_is_not_the_footer(self):
         example = "```yaml\na: 1\n---\nb: 2\n```\n"
         self.assertIn(example, apply_block(f"{self.HEADER}\n{example}\n---\nfooter\n", self.BLOCK))
+
+
+class GraphTouchTests(unittest.TestCase):
+    def test_canvas_disables_browser_touch_gestures(self):
+        from build_knowledge_graph import render
+
+        page = render(build_graph(), "constellation")
+        self.assertTrue(
+            re.search(r"canvas\{[^}]*touch-action:none", page),
+            msg="graph canvas rule lacks touch-action:none, so the browser takes over drags",
+        )
+
+    def test_cancelled_pointer_clears_dragged_node(self):
+        from build_knowledge_graph import render
+
+        page = render(build_graph(), "constellation")
+        self.assertTrue(
+            re.search(r"addEventListener\('pointercancel'[^;]*dragging = null", page),
+            msg="graph has no pointercancel handler that clears dragging",
+        )
 
 
 if __name__ == "__main__":
