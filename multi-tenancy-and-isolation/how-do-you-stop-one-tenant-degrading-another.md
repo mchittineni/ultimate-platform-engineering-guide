@@ -57,7 +57,8 @@ spec:
     requests.cpu: "40"
     requests.memory: 80Gi
     limits.memory: 120Gi
-    requests.ephemeral-storage: 40Gi # unbounded logs fill the node disk
+    requests.ephemeral-storage: 40Gi # namespace budget for storage requests
+    limits.ephemeral-storage: 80Gi # sum of declared storage limits
     count/pods: "200" # protects etcd and the scheduler
     services.loadbalancers: "2" # each one is a cloud resource and a bill
     persistentvolumeclaims: "20"
@@ -68,8 +69,8 @@ metadata: { name: defaults, namespace: team-search }
 spec:
   limits:
     - type: Container
-      default: { cpu: 500m, memory: 512Mi } # limit if unspecified
-      defaultRequest: { cpu: 100m, memory: 128Mi } # request if unspecified -
+      default: { cpu: 500m, memory: 512Mi, ephemeral-storage: 2Gi } # excess log usage can trigger eviction
+      defaultRequest: { cpu: 100m, memory: 128Mi, ephemeral-storage: 500Mi }
       # ensures no BestEffort pods
       max: { cpu: "8", memory: 16Gi } # no single giant pod
 ---
