@@ -56,7 +56,10 @@ metadata:
     pod-security.kubernetes.io/enforce-version: latest
 ---
 # The team's own access: manage workloads in their namespace, nothing else.
-# Note there is no access to Secrets, and no cluster-wide scope.
+# Note there is no direct read access to Secrets, and no cluster-wide scope.
+# Workload creation still grants indirect access to namespace Secrets (for
+# example via envFrom or volume mounts), so pair this with policy controls or
+# separate namespaces for sensitive Secrets.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

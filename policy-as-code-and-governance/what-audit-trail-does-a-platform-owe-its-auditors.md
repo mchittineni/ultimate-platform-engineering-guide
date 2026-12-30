@@ -48,15 +48,28 @@ tags:
 
 ```yaml
 # Kubernetes audit policy - tuned, because logging everything at RequestResponse
-# is expensive and mostly noise.
+# is expensive and mostly noise. Rules match in order (first match wins).
 apiVersion: audit.k8s.io/v1
 kind: Policy
 omitStages: ["RequestReceived"]
 rules:
-  # Full request and response for anything security-relevant
+  # Drop high-volume, low-value control-plane traffic first
+  - level: None
+    users: ["system:kube-scheduler", "system:kube-controller-manager"]
+  - level: None
+    resources: [{ group: "", resources: ["events", "endpoints"] }]
+  # Never write Secret or ConfigMap payloads into the audit log
+  - level: Metadata
+    resources:
+      - { group: "", resources: ["secrets", "configmaps"] }
+  # Record privileged interactive and forwarding sessions
+  - level: Request
+    resources:
+      - { group: "", resources: ["pods/exec", "pods/attach", "pods/portforward"] }
+  # Full request and response for security-relevant non-secret changes
   - level: RequestResponse
     resources:
-      - { group: "", resources: ["secrets", "serviceaccounts"] }
+      - { group: "", resources: ["serviceaccounts"] }
       - { group: "rbac.authorization.k8s.io", resources: ["*"] }
       - { group: "platform.example.com", resources: ["*"] }
   # Metadata is enough for routine workload changes
@@ -64,11 +77,9 @@ rules:
     verbs: ["create", "update", "patch", "delete"]
     resources:
       - { group: "apps", resources: ["deployments", "statefulsets", "daemonsets"] }
-  # Drop the high-volume, low-value traffic
-  - level: None
-    users: ["system:kube-scheduler", "system:kube-controller-manager"]
-  - level: None
-    resources: [{ group: "", resources: ["events", "endpoints"] }]
+  # Catch-all at Metadata so namespaces, Services, quotas, and other resources
+  # still leave an audit record
+  - level: Metadata
 ```
 
 ```text
