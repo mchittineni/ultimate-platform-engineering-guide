@@ -52,6 +52,9 @@ kind: OpenTelemetryCollector
 metadata: { name: agent, namespace: observability }
 spec:
   mode: daemonset
+  # ca.crt of the CA that signs the gateway certificate
+  volumes: [{ name: tls, secret: { secretName: gateway-collector-ca } }]
+  volumeMounts: [{ name: tls, mountPath: /etc/otel/tls, readOnly: true }]
   config:
     receivers:
       # Explicit endpoints: since collector v0.104 the default bind is localhost,
@@ -77,13 +80,19 @@ spec:
       # gateway instance. Tail sampling cannot work otherwise.
       loadbalancing:
         routing_key: traceID
-        protocol: { otlp: { tls: { insecure: false } } }
+        # The resolver dials pod IPs, so verify the certificate against the
+        # Service name instead of the address.
+        protocol:
+          otlp:
+            tls: { ca_file: /etc/otel/tls/ca.crt, server_name_override: gateway-collector.observability.svc }
         resolver: { k8s: { service: gateway-collector.observability } }
       # traceID routing is valid only for traces and logs. Metrics have no trace
       # ID, so they are routed by service name in their own exporter.
       loadbalancing/metrics:
         routing_key: service
-        protocol: { otlp: { tls: { insecure: false } } }
+        protocol:
+          otlp:
+            tls: { ca_file: /etc/otel/tls/ca.crt, server_name_override: gateway-collector.observability.svc }
         resolver: { k8s: { service: gateway-collector.observability } }
     service:
       pipelines:
@@ -99,9 +108,18 @@ metadata: { name: gateway, namespace: observability }
 spec:
   mode: deployment
   replicas: 6
+  # Certificate for gateway-collector.observability.svc, for example from cert-manager
+  volumes: [{ name: tls, secret: { secretName: gateway-collector-tls } }]
+  volumeMounts: [{ name: tls, mountPath: /etc/otel/tls, readOnly: true }]
   config:
     receivers:
-      otlp: { protocols: { grpc: { endpoint: 0.0.0.0:4317 } } }
+      # Without a tls block the receiver accepts plain text only, and every
+      # export from the agents fails.
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+            tls: { cert_file: /etc/otel/tls/tls.crt, key_file: /etc/otel/tls/tls.key }
     processors:
       memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 15 }
 
