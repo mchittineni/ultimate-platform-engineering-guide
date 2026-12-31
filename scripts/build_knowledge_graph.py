@@ -679,6 +679,9 @@ function select(n) {
       || '<p class="hint">No strong links yet.</p>'}`);
   panel.querySelectorAll('.rel').forEach(b => b.onclick = () => {
     const t = index[+b.dataset.id];
+    if (hiddenGroups.delete(t.group)) {
+      [...legend.querySelectorAll('.leg')].find(l => l.dataset.g === t.group).classList.remove('off');
+    }
     userMoved = true;
     view.k = Math.max(view.k, 1.6);
     view.x = -t.x * view.k; view.y = -t.y * view.k;
