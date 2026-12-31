@@ -281,7 +281,13 @@ cv.addEventListener('lostpointercapture', () => { dragging = null; });
 cv.addEventListener('wheel', ev => {
   ev.preventDefault();
   userMoved = true;
-  view.k = Math.min(4, Math.max(0.35, view.k * (ev.deltaY < 0 ? 1.12 : 0.89)));
+  // Zoom around the pointer: the point under it stays in place.
+  const r = cv.getBoundingClientRect();
+  const px = ev.clientX - r.left - W / 2, py = ev.clientY - r.top - H / 2;
+  const old = view.k;
+  view.k = Math.min(4, Math.max(0.35, old * (ev.deltaY < 0 ? 1.12 : 0.89)));
+  view.x = px - (px - view.x) * view.k / old;
+  view.y = py - (py - view.y) * view.k / old;
 }, { passive: false });
 
 function select(n) {
@@ -312,12 +318,13 @@ function select(n) {
 
 const legend = document.getElementById('legend');
 setHTML(legend, GRAPH.groups.map(g =>
-  `<button class="leg" data-g="${esc(g.name)}"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</button>`
+  `<button class="leg" data-g="${esc(g.name)}" aria-pressed="true"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</button>`
 ).join(''));
 legend.querySelectorAll('.leg').forEach(b => b.onclick = () => {
   const g = b.dataset.g;
   hiddenGroups.has(g) ? hiddenGroups.delete(g) : hiddenGroups.add(g);
   b.classList.toggle('off');
+  b.setAttribute('aria-pressed', String(!hiddenGroups.has(g)));
 });
 document.getElementById('search').oninput = e => { query = e.target.value.trim().toLowerCase(); };
 document.getElementById('difficulty').onchange = e => { difficulty = e.target.value; };
