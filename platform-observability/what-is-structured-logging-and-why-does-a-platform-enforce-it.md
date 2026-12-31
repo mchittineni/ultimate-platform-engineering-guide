@@ -102,9 +102,13 @@ processors:
       - context: log
         statements:
           - set(attributes["platform.log.unstructured"], true) where IsString(body)
-  attributes/redact:
-    actions:
-      - { key: user.email, action: hash }
+  # The parser above puts the fields in the log BODY. The attributes processor
+  # only reads attributes, so it would leave the email in plain text here.
+  transform/redact:
+    log_statements:
+      - context: log
+        statements:
+          - set(body["user.email"], SHA256(body["user.email"])) where IsMap(body) and body["user.email"] != nil
 ```
 
 ## Interview tips

@@ -101,7 +101,14 @@ processors:
     policies:
       - { name: all-errors, type: status_code, status_code: { status_codes: [ERROR] } }
       - { name: all-slow, type: latency, latency: { threshold_ms: 1000 } }
-      - { name: tier1-baseline, type: probabilistic, probabilistic: { sampling_percentage: 10 } }
+      # A trace is kept when ANY policy matches, so the 10% needs its own tier
+      # condition. Without it, every tier is sampled at 10%.
+      - name: tier1-baseline
+        type: and
+        and:
+          and_sub_policy:
+            - { name: t1, type: string_attribute, string_attribute: { key: tier, values: ["1"] } }
+            - { name: pct, type: probabilistic, probabilistic: { sampling_percentage: 10 } }
       - { name: default, type: probabilistic, probabilistic: { sampling_percentage: 1 } }
 ```
 
