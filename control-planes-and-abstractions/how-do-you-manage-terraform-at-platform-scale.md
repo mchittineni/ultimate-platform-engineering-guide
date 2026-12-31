@@ -66,8 +66,38 @@ State layout by blast radius and change frequency. Each cell is one state file.
 # The only place apply happens. Federated identity, plan on the PR, no local applies.
 name: terraform
 on:
+  push:
+    branches: [main]
   pull_request:
-    paths: ["infra/**"]
+    paths: ['terraform/**']
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: arn:aws:iam::123:role/plan-role, aws-region: us-east-1 }
+      - run: terraform plan -out=tfplan
+      - uses: actions/upload-artifact@v4
+        with: { name: plan, path: tfplan }
+
+  apply:
+    if: github.ref == 'refs/heads/main'
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: arn:aws:iam::123:role/apply-role, aws-region: us-east-1 }
+      - uses: actions/download-artifact@v4
+        with: { name: plan }
+      - run: terraform apply -auto-approve tfplans: ["infra/**"]
   push:
     branches: [main]
     paths: ["infra/**"]
