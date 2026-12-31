@@ -682,6 +682,9 @@ function select(n) {
     if (hiddenGroups.delete(t.group)) {
       [...legend.querySelectorAll('.leg')].find(l => l.dataset.g === t.group).classList.remove('off');
     }
+    if (difficulty && t.difficulty !== difficulty) {
+      difficulty = document.getElementById('difficulty').value = '';
+    }
     userMoved = true;
     view.k = Math.max(view.k, 1.6);
     view.x = -t.x * view.k; view.y = -t.y * view.k;
