@@ -38,7 +38,7 @@ Resolution order in the platform SDK. The first source is local, so the switch
 works with no network, no provider, and no authentication.
 
   1. LOCAL OVERRIDE      env var PLATFORM_FLAG_OVERRIDE_<KEY>, or
-                         /etc/platform/flag-overrides.yaml (mounted ConfigMap)
+                         /etc/platform/flag-overrides/<key> (mounted ConfigMap)
                          -> works with zero connectivity. THE break-glass path.
   2. streamed rules      from the provider or a local relay, evaluated in process
   3. last-known-good     ruleset cached on disk from the previous successful sync
@@ -50,18 +50,21 @@ works with no network, no provider, and no authentication.
 ```
 
 ```yaml
-# The break-glass override. Applying this needs only cluster access - no flag
-# provider, no vendor console, no internet.
+# The break-glass override. Use one ConfigMap key per flag so patching a second
+# kill switch during an overlapping incident never overwrites an active override.
+# Applying this needs only cluster access - no flag provider, no vendor console,
+# no internet.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: flag-overrides
   namespace: team-payments
-data:
-  overrides.yaml: |
+  annotations:
     # INC-2291 - pricing mismatch. Set 2026-08-11T02:14Z by bob.
     # Expires when the provider is reachable and the flag is set to 0% there.
-    checkout-new-pricing-engine: "false"
+    platform.example.com/override-reason: "INC-2291 - pricing mismatch"
+data:
+  checkout-new-pricing-engine: "false"
 ```
 
 ```yaml
@@ -79,9 +82,10 @@ kill_switch:
       - a customer reports an incorrect total and it is reproducible
   command: platform flags kill checkout-new-pricing-engine
   break_glass: |
-    If the flag provider is unreachable:
+    If the flag provider is unreachable (merge-patching one key per flag keeps
+    any other active kill switch in the ConfigMap intact):
       kubectl -n team-payments patch configmap flag-overrides \
-        --type merge -p '{"data":{"overrides.yaml":"checkout-new-pricing-engine: \"false\"\n"}}'
+        --type merge -p '{"data":{"checkout-new-pricing-engine":"false"}}'
       kubectl -n team-payments rollout restart deploy/checkout
   automated: true # threshold breaches fire the same mechanism, unattended
   not_reversed_by_kill: |

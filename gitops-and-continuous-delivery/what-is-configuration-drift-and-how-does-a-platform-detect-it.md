@@ -32,28 +32,26 @@ tags:
 ## Example
 
 ```yaml
-# Ignore fields owned by other controllers, so the reconciler does not fight them.
-# Without these two rules, this Application flaps between Synced and OutOfSync
-# forever and generates a permanent alert nobody trusts.
+# Ignore fields owned by other controllers, and tell Argo CD to respect those
+# ignore rules during sync so it does not overwrite HPA-managed replicas.
+# Without ignoreDifferences and RespectIgnoreDifferences=true, this Application
+# flaps between Synced and OutOfSync and reverts scale events on every sync.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata: { name: checkout, namespace: argocd }
 spec:
   syncPolicy:
     automated: { selfHeal: true, prune: true }
+    syncOptions:
+      - RespectIgnoreDifferences=true
   ignoreDifferences:
-    # The HPA owns replicas. Declaring it here would mean reverting every scale event.
+    # The HPA owns replicas. Without RespectIgnoreDifferences=true, Argo CD
+    # still applies replicas from Git during sync and undoes every scale event.
+    # (Alternatively, omit spec.replicas from the Deployment manifest in Git.)
     - group: apps
       kind: Deployment
       name: checkout
       jsonPointers: ["/spec/replicas"]
-    # The mesh injects a sidecar. It is not in our manifest and should not be
-    # reported as drift.
-    - group: apps
-      kind: Deployment
-      name: checkout
-      jqPathExpressions:
-        - '.spec.template.spec.containers[] | select(.name == "istio-proxy")'
 ```
 
 ```text
