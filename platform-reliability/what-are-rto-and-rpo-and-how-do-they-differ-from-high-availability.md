@@ -60,9 +60,14 @@ metadata:
 spec:
   schedule: "0 * * * *" # hourly -> RPO of at most 1h for these resources
   template:
+    # Namespace filtering omits cluster-scoped objects (Crossplane XRDs,
+    # Compositions, cluster ProviderConfigs) unless explicitly enabled.
+    includeClusterResources: true
     includedNamespaces:
       - argocd
       - crossplane-system
+      - team-payments # include tenant namespaces that hold app claims/manifests
+      - team-orders
     storageLocation: dr-eu-west-2 # a BackupStorageLocation in another region
     snapshotVolumes: false
     ttl: 720h0m0s # 30 days of restore points
