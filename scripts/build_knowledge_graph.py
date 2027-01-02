@@ -688,9 +688,6 @@ function select(n) {
     if (difficulty && t.difficulty !== difficulty) {
       difficulty = document.getElementById('difficulty').value = '';
     }
-    if (difficulty && t.difficulty !== difficulty) {
-      difficulty = document.getElementById('difficulty').value = '';
-    }
     userMoved = true;
     view.k = Math.max(view.k, 1.6);
     view.x = -t.x * view.k; view.y = -t.y * view.k;
