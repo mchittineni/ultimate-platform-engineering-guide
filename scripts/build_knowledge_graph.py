@@ -688,6 +688,15 @@ function select(n) {
       || '<p class="hint">No strong links yet.</p>'}`);
   panel.querySelectorAll('.rel').forEach(b => b.onclick = () => {
     const t = index[+b.dataset.id];
+    if (hiddenGroups.delete(t.group)) {
+      [...legend.querySelectorAll('.leg')].find(l => l.dataset.g === t.group).classList.remove('off');
+    }
+    if (difficulty && t.difficulty !== difficulty) {
+      difficulty = document.getElementById('difficulty').value = '';
+    }
+    if (difficulty && t.difficulty !== difficulty) {
+      difficulty = document.getElementById('difficulty').value = '';
+    }
     userMoved = true;
     view.k = Math.max(view.k, 1.6);
     view.x = -t.x * view.k; view.y = -t.y * view.k;
@@ -853,7 +862,19 @@ function drawWires() {
 
 function select(id) {
   selected = id;
-  const n = GRAPH.byId[id], near = neighboursOf(id), relIds = new Set(near.map(x => x.node.id));
+  const n = GRAPH.byId[id];
+  if (n) {
+    const groupBtn = document.querySelector(`.legend-btn[data-group="${CSS.escape(n.group)}"]`);
+    if (groupBtn && groupBtn.classList.contains('off')) {
+      groupBtn.classList.remove('off');
+      hiddenGroups.delete(n.group);
+    }
+    const diffSelect = document.getElementById('difficulty-select');
+    if (diffSelect && diffSelect.value && diffSelect.value !== 'all' && n.difficulty !== diffSelect.value) {
+      diffSelect.value = 'all';
+    }
+  }
+  const near = neighboursOf(id), relIds = new Set(near.map(x => x.node.id));
   buttons.forEach(b => {
     const bid = +b.dataset.id;
     b.classList.toggle('sel', bid === id);
